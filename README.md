@@ -1,39 +1,38 @@
 # DukaanOS
 
-A Point of Sale (POS) system currently being built with C++ and Qt.
+A barcode-based Point of Sale (PoS) system for small grocery stores and corner shops, built with C++17 and Qt 6 for the Software Engineering course. Developed in three increments and completed in December 2026.
 
-## Current UI
+## Features
 
-- The app opens at Login. Users sign in from `Data/Users.txt` and get the dashboard for their role (Cashier or Manager); the role shown in the header is read-only. Log out to switch users.
-- Dashboard stats show today's orders and paid sales from `Data/Order.txt`.
-- New Order takes a barcode from the camera, an uploaded image or typing. Held orders are saved to `Data/Order.txt` and resumed from Held Orders; checkout saves the order, its bill and the stock change to the `Data/` files.
-- Each page has its own file under `ui/pages/` and is assembled through `ui/ui.cpp`.
-- The old BarcodeX screen is removed from the app window. Barcode code remains available for future POS work.
-
-## Planned POS Pages
+Users sign in from `Data/Users.txt` and get the dashboard for their role. The role shown in the header is read-only; log out to switch users.
 
 | Page | Access | Purpose |
 |---|---|---|
-| Login | Everyone | Sign in using a username and password from `Data/Users.txt`, then open the matching role dashboard |
-| Dashboard | Cashier, Manager | Role-based actions and today's summary |
-| Scan Product | Cashier, Manager | Scan a barcode and view product details |
-| New Order | Cashier | Scan items, set payment, hold the order or generate the bill |
-| Bill | Cashier | View the bill and download a print-ready A4 PDF |
-| Held Orders | Cashier | Resume on-hold orders |
-| Orders History | Cashier, Manager | Search and view orders; Manager can archive |
-| Products | Manager | Search products, add/edit price, discount and stock, and view the low-stock list |
+| Login | Everyone | Sign in with a username and password; passwords are stored as salted hashes |
+| Dashboard | Cashier, Manager | Role-based actions and today's orders and paid sales |
+| New Order | Cashier | Add items by camera scan, barcode image upload or typing; hold the order or check out with cash, card or wallet; optional special discount (0–8%) |
+| Held Orders | Cashier | Resume or discard on-hold orders, each shown at what it would cost if paid today |
+| Scan Product | Cashier, Manager | Scan a barcode and view the product's details |
+| Order History | Cashier, Manager | Search orders, view and download bills as PDF, and edit orders (a paid order within 7 days of payment, with manager approval) |
+| Products | Manager | Add products (with a generated barcode and barcode image), edit price, tax, discount and stock, delete products, and view the low-stock list |
+| Categories | Manager | Add and search product categories; a barcode's first two digits are its category id |
+| Season Management | Manager | Add and edit seasonal discounts and switch them on or off |
+| Reports | Manager | Incomplete and completed orders, cash sales (daily, weekly, monthly, yearly or a chosen period), all sales, top 10 most sold items and top 10 items by remaining stock |
+| Cashier Accounts | Manager | Create cashier logins |
+
+The app has light and dark themes.
 
 ## Team
 
 | Name | Responsibility |
 |---|---|
 | Shoaib Ul Hassan | UI, final integration, AuthService login and dashboard role routing |
-| Umar Khan | Product features/data and user repository; product search, add/edit price, discount and stock, low-stock list, and Users.txt reading |
-| Zain Ul Abideen | Order storage, order/bill IDs, POS barcode scanner adapter, barcode encoding/image generation and image-file handling |
-| Anas | Payment processing, including card payments |
+| Umar Khan | Product features/data and user repository; product search, add/edit price, discount and stock, low-stock list, and Users.txt reading. Increment 3: product categories and the Categories page, top 10 and sales reports |
+| Zain Ul Abideen | Order storage, order/bill IDs, POS barcode scanner adapter, barcode encoding/image generation and image-file handling. Increment 3: order editing and order reports |
+| Anas | Payment processing, including card payments. Increment 3: seasonal discounts and the Season Management page |
 | Abdul Ahad | Bill generation/storage and order checkout flow (coordinating payment with Anas) |
 
-Unassigned work (including shared record-codec changes, tests, documentation, bug fixes, and improvements) is split evenly across all five team members. Shoaib coordinates integration and shared interfaces; module owners remain responsible for their assigned behavior.
+Shoaib led the team, coordinated integration and shared interfaces, and merged all pull requests. Shared work (record codec, tests, documentation and bug fixes) was split across all five members.
 
 ## Getting Started (Windows)
 
@@ -46,40 +45,55 @@ If Qt is installed outside `C:\Qt`, set `QT_ROOT` to its folder or `QT_PREFIX_PA
 
 To build an installer, run `run.bat --package`, then open `DukaanOS.iss` in Inno Setup and compile it to create `dist\DukaanOS-Setup.exe`. The script installs per-user (no administrator access required). Existing files in the installed `Data` folder are kept during upgrades and uninstall so sales and inventory data are not replaced by the sample files or deleted.
 
+The `Data` folder ships with sample data: 27 products in 9 categories, past orders and bills, held orders and three seasons. The sample accounts are for local testing only; do not use real or reused passwords.
+
 ## Project Structure
 
 ```
 DukaanOS/
 ├── main.cpp
+├── CMakeLists.txt       # App, PosLogic library and test targets
+├── run.bat              # Build and run on Windows
+├── DukaanOS.iss         # Inno Setup installer script
+├── .github/workflows/
+│   └── ci.yml           # Windows CI for pull requests
 ├── BarCode/
-│   ├── common/      # Shared Image class
-│   ├── encoder/     # Digits to Code 39 patterns
-│   ├── generator/   # Patterns to barcode image
-│   ├── scanner/     # Image to run widths
-│   ├── camera/      # Live camera capture
-│   └── decoder/     # Run widths to digits
-├── POS/
-│   ├── bill/        # Bill records, storage, and calculations
-│   ├── common/      # Record codec and ID generation
-│   ├── order/       # Order records, storage, and checkout services
-│   ├── product/     # Product records and stock services
-│   ├── scanner/     # POS adapter for the camera barcode scanner
-│   └── user/        # User records and login authentication
+│   ├── common/          # Shared Image class
+│   ├── encoder/         # Digits to Code 39 patterns
+│   ├── generator/       # Patterns to barcode image
+│   ├── scanner/         # Image to run widths
+│   ├── camera/          # Live camera capture
+│   ├── decoder/         # Run widths to digits
+│   └── tests/           # Barcode round-trip test
+├── POS/                 # Business logic (PosLogic library)
+│   ├── bill/            # Bill records, storage and calculations
+│   ├── category/        # Product categories (PCategory.txt)
+│   ├── checkout/        # Checkout and cart totals
+│   ├── common/          # Record codec, ID generation, data file paths
+│   ├── order/           # Order records, storage, editing and order reports
+│   ├── payment/         # Cash, card and wallet payment methods
+│   ├── product/         # Product records, barcodes and stock
+│   ├── report/          # Top 10 and sales reports
+│   ├── scanner/         # PoS adapter for the camera barcode scanner
+│   ├── season/          # Seasonal discounts (Seasons.txt)
+│   ├── user/            # User records and login authentication
+│   └── tests/           # Unit and data-format tests
 ├── ui/
-│   ├── assets/      # App icons and page images
-│   ├── pages/       # One source file per UI page
-│   ├── ui.cpp       # Integrates pages into the main window
-│   └── ui.h
-├── Data/            # Product.txt, Order.txt, OrderDetail.txt, Bill.txt, Users.txt
-├── barcodes/        # Product barcode images
-└── tests/
+│   ├── assets/          # App icons and page images
+│   ├── pages/           # One source file per page
+│   ├── pos/             # Legacy login window (not used by the app)
+│   ├── tests/           # UI test
+│   ├── theme.cpp/.h     # Light and dark themes
+│   └── ui.cpp/.h        # Integrates pages into the main window
+└── Data/                # The eight data files below
+    └── barcodes/        # Product barcode images
 ```
 
-Pages handle display and input, services hold business rules, and repositories read and write files. Work can span folders when needed to deliver an assigned feature. Coordinate shared-header and interface changes with Shoaib before integration.
+Pages handle display and input, services hold business rules, and repositories read and write files.
 
 ## Data Files
 
-One record per line, fields separated by a space, each line ending with `#`. Names use `_` instead of spaces, and an empty optional field is written as `-`.
+One record per line, fields separated by a space, each line ending with `#`. Names use `_` instead of spaces, and an empty optional field is written as `-`. Money values have exactly 2 decimals.
 
 | File | Fields |
 |---|---|
@@ -88,43 +102,59 @@ One record per line, fields separated by a space, each line ending with `#`. Nam
 | Order.txt | order id (8 digits), date, time, customer name, contact, status, payment amount, payment mode, merchant |
 | OrderDetail.txt | order id, product id, barcode, quantity |
 | Bill.txt | bill id (9 digits), customer name, order id, total without tax, total tax, total discount, total payable, amount received, balance returned, status, seasonal discount amount, special discount amount, date, time |
+| BillDetail.txt | bill id, product acronym, unit price without tax, quantity, discount on the line (discount per unit × quantity) |
+| Seasons.txt | start date, end date, discount percentage, isActive (true/false) |
 | Users.txt | username, password, role |
 
 Order status: `on-hold`, `paid`, `archived` (an archived order is a discarded held order). Payment mode: `cash`, `card`, `wallet`.
-At checkout, cashiers can optionally type a special discount from 0% to 8% with up to 2 decimals; the bill stores the discount amount after product and seasonal discounts.
 
-### Order reports and editing (POS service API)
+Business rules:
 
-Shoaib's UI can call `readIncompleteOrdersReport(report, error)` and `readCompletedOrdersReport(report, error)`. Each `OrderReport` has the matching `orders` and their summed `totalAmount` (from `Order.txt`).
+- A bill's seasonal discount comes from the active season whose dates include the bill date.
+- The special discount is 0% to 8% with up to 2 decimals; it is applied after product and seasonal discounts.
+- The quantity sold must be less than the available stock; stock is reduced at checkout.
+- An on-hold order can be edited without approval. A paid order can be edited within 7 days of payment, with manager approval (a manager editing from their own dashboard is not asked again); its bill is updated in place, keeping its bill id, date and time. Older paid orders cannot be edited.
+- In the incomplete-orders report and on Held Orders, a held order is shown at what it would cost if paid today (current prices and seasonal discount). Order.txt keeps 0.00 for it until it is paid.
+- `Users.txt` stores passwords as salted PBKDF2-HMAC-SHA-256 hashes. Plaintext passwords are upgraded after a successful login.
 
-For editing, call `openOrderForEditing(orderId, false, session, error)`. On-hold orders open without approval. For a paid order, the service returns an approval message if it was paid within 7 days; after the UI authenticates a manager, retry with `managerApproved=true`. The UI then edits `session.items` and calls `saveOrderEdits(session, managerApproved, error)`. Paid edits adjust stock by the quantity difference and update the order's bill in `Bill.txt` and `BillDetail.txt` (same bill id, date and time) and its amount in `Order.txt`; on-hold edits do not change stock. A manager editing from their own dashboard is not asked for approval again. Orders paid more than 7 days ago are refused even with approval.
+## Testing
 
-`Users.txt` stores usernames and roles in plain text, but passwords use salted PBKDF2-HMAC-SHA-256 hashes. Existing plaintext passwords are upgraded after a successful login, and new cashier accounts are hashed before they are saved. The sample accounts are for local UI testing only; do not use real or reused passwords.
+All 20 tests run with CTest:
 
-## Workflow
+- **Logic:** PosStarterTest, UserAuthTest, BillCheckoutTest, ZainRequirementsTest, OrderRepositoryTest, CategoryTest, ReportTest, SeasonServiceTest
+- **Barcodes:** CameraScannerTest (encoder, generator, scanner and decoder round trip)
+- **Data files:** DataFilesTest and the FileFormat tests, which check every file in `Data/` against the formats above
+- **UI:** UiSmokeTest
 
-Work on your own `feature/<name>` branch, merge the latest `main` into it, push, and open a pull request. Do not commit directly to `main`.
+Run them locally with `ctest --test-dir build/<configured-build-directory> --output-on-failure`.
 
-```
-git switch main && git pull origin main
-git switch feature/<name>
-git merge main
-git add <files> && git commit -m "message"
-git push -u origin feature/<name>
-```
+Every pull request to `main` runs the build and all 20 tests on Windows through GitHub Actions (`.github/workflows/ci.yml`); the workflow can also be started by hand.
 
-## Pull Request Checks
+## Known Limitations
 
-Every pull request to `main` automatically runs a basic Windows CI check:
+- Data is stored in text files with no file locking, so two terminals must not share one `Data` folder.
+- Checkout writes the order, bill and stock one after another; if a write fails partway, the files can disagree.
+- Because the quantity sold must be less than the stock, the last unit of a product cannot be sold.
+- A product's name, acronym and unit cannot be edited after it is added.
+- If a product is deleted after an order is held, that item is left out when the order is valued or resumed.
+- Camera scanning depends on light and angle; uploading a barcode image is the fallback.
 
-- Qt and CMake configure
-- DukaanOS application build
-- Existing POS tests
-- `ZainRequirementsTest` for category-prefixed barcode images, order reports, and edit rules
-- Barcode encoder, generator, scanner, and decoder round-trip test
+## Future Improvements
 
-Run the full local suite with `ctest --test-dir build/<configured-build-directory> --output-on-failure`.
-A pull request should only be merged when the CI check passes. Detailed manual tests such as camera hardware, PDF appearance, reports, and end-to-end sales are completed separately before release.
+Ideas recorded as open GitHub issues:
+
+- Faster compilation and start-up (#121)
+- Voice billing in Urdu (#137)
+- Customer habit prediction with WhatsApp messages (#138)
+- Cashier fraud detection (#139)
+- Smart upsell prompts at checkout (#140)
+- Automatic discounts for items close to expiry (#141)
+- Randomly generated barcodes within a category (#142)
+- Tax as a configurable percentage, renamed to GST (#143)
+
+## How We Worked
+
+Each member worked on a `feature/<name>` branch, merged the latest `main` into it, and opened a pull request. Shoaib merged pull requests into `main`, and the CI check ran on each one. Manual tests such as camera hardware, PDF appearance and end-to-end sales were done separately before each demo.
 
 ## License
 
